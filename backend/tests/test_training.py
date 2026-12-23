@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from app.ai.knowledge import find_answers
 from app.ai import documents
 from app.config import get_settings
-from app.models import AuditLog, Conversation, KnowledgeChunk, KnowledgeDocument, KnowledgeEntry, Message
+from app.models import StoredFile, AuditLog, Conversation, KnowledgeChunk, KnowledgeDocument, KnowledgeEntry, Message
 from app.seed.seed import clear_all, seed
 from tests.conftest import login
 from tests.fakes import DOWN, say, tool
@@ -131,8 +131,7 @@ def test_upload_pdf_reads_pages_and_starts_as_draft(admin, db):
     assert doc["title"] == "Motor Policy 2027" and doc["filename"] == "Motor Policy.pdf"
     text = admin.get(f"{T}/documents/{doc['id']}").json()["passages_text"]
     assert any(p["page"] == 2 and "deliberately drove into deep water" in p["text"] for p in text)
-    stored = documents.file_path(db.get(KnowledgeDocument, doc["id"]))
-    assert stored.read_bytes() == make_pdf(MOTOR_POLICY)
+    assert documents.read_file(db, db.get(KnowledgeDocument, doc["id"])) == make_pdf(MOTOR_POLICY)
     dl = admin.get(f"{T}/documents/{doc['id']}/file")
     assert dl.status_code == 200 and dl.content == make_pdf(MOTOR_POLICY)
     assert "attachment" in dl.headers["content-disposition"]
@@ -190,9 +189,11 @@ def test_rename_and_delete_document(admin, db):
     doc = upload(admin).json()
     r = admin.patch(f"{T}/documents/{doc['id']}", json={"title": "Motor wording", "product": "life"})
     assert r.json()["title"] == "Motor wording" and r.json()["product"] == "life"
-    stored = documents.file_path(db.get(KnowledgeDocument, doc["id"]))
+    key = documents.file_key(db.get(KnowledgeDocument, doc["id"]))
+    assert db.get(StoredFile, key) is not None
     assert admin.delete(f"{T}/documents/{doc['id']}").json() == {"ok": True}
-    assert not stored.exists()
+    db.expire_all()
+    assert db.get(StoredFile, key) is None
     db.expire_all()
     assert db.scalar(select(func.count(KnowledgeChunk.id))) == 0
     assert admin.get(f"{T}/documents").json()["documents"] == []

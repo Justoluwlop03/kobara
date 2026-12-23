@@ -5,8 +5,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from app.ai.documents import BACKEND_DIR
-from app.config import get_settings
+from app import filestore
 from app.models import AppSetting
 
 MAX_LOGO_BYTES = 1024 * 1024
@@ -25,13 +24,8 @@ class BrandingError(Exception):
     pass
 
 
-def _dir() -> Path:
-    base = Path(get_settings().upload_dir)
-    if not base.is_absolute():
-        base = BACKEND_DIR / base
-    d = base / "branding"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+def _key(name: str) -> str:
+    return f"branding/{Path(name).name}"
 
 
 def _set(db: Session, key: str, value: str) -> None:
@@ -42,15 +36,15 @@ def _set(db: Session, key: str, value: str) -> None:
         row.value = value
 
 
-def current_logo(db: Session) -> tuple[Path, str] | None:
+def current_logo(db: Session) -> tuple[bytes, str] | None:
     row = db.get(AppSetting, LOGO_FILE_KEY)
     if not row or not row.value:
         return None
     ext = row.value.rsplit(".", 1)[-1]
     if ext not in _TYPES:
         return None
-    path = _dir() / Path(row.value).name
-    return (path, _TYPES[ext][0]) if path.exists() else None
+    stored = filestore.get(db, _key(row.value))
+    return (stored.data, _TYPES[ext][0]) if stored else None
 
 
 def save_logo(db: Session, data: bytes) -> str:
@@ -61,7 +55,7 @@ def save_logo(db: Session, data: bytes) -> str:
         raise BrandingError("Upload the logo as a PNG, JPG or WebP image.")
     remove_logo(db)
     name = f"logo-{secrets.token_hex(8)}.{ext}"
-    (_dir() / name).write_bytes(data)
+    filestore.put(db, _key(name), data, _TYPES[ext][0])
     _set(db, LOGO_FILE_KEY, name)
     url = f"/api/public/logo?v={name[5:13]}"  # new URL on every upload, so browsers fetch the new image
     _set(db, "logo_url", url)
@@ -71,7 +65,7 @@ def save_logo(db: Session, data: bytes) -> str:
 def remove_logo(db: Session) -> None:
     row = db.get(AppSetting, LOGO_FILE_KEY)
     if row and row.value:
-        (_dir() / Path(row.value).name).unlink(missing_ok=True)
+        filestore.delete(db, _key(row.value))
         row.value = ""
     _set(db, "logo_url", "")
 

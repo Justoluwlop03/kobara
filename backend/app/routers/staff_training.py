@@ -11,9 +11,10 @@ The fixed rules in app/ai/prompt.py cannot be edited here, on purpose.
 """
 
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
@@ -268,11 +269,7 @@ def upload_document(
         raise HTTPException(400, str(e)) from e
     _log(db, request, user, "training.document_upload", "knowledge_document", doc.id,
          {"title": doc.title, "filename": doc.filename, "pages": doc.pages, "size": doc.file_size})
-    try:
-        db.commit()
-    except Exception:
-        documents.delete_file(doc)
-        raise
+    db.commit()  # the file is stored in the same transaction, so a failed commit leaves nothing behind
     return _doc_out(db, doc)
 
 
@@ -287,11 +284,14 @@ def get_document(doc_id: int, user: StaffUser = Depends(ADMIN_ONLY), db: Session
 @router.get("/documents/{doc_id}/file")
 def download_document(doc_id: int, user: StaffUser = Depends(ADMIN_ONLY), db: Session = Depends(get_db)):
     d = _doc(db, doc_id)
-    path = documents.file_path(d)
-    if not path.exists():
+    data = documents.read_file(db, d)
+    if data is None:
         raise HTTPException(404, "The stored file is missing")
-    return FileResponse(path, media_type="application/pdf", filename=d.filename,
-                        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+    # RFC 5987 filename*, so names with spaces or non-ASCII characters download correctly.
+    disposition = f"attachment; filename*=UTF-8''{quote(d.filename)}"
+    return Response(data, media_type="application/pdf",
+                    headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+                             "Content-Disposition": disposition})
 
 
 class DocumentPatch(BaseModel):
@@ -346,9 +346,9 @@ def delete_document(doc_id: int, request: Request, user: StaffUser = Depends(ADM
          {"title": d.title, "filename": d.filename})
     # One statement for the passages: a long PDF has thousands of them.
     db.execute(delete(KnowledgeChunk).where(KnowledgeChunk.document_id == d.id))
+    documents.delete_file(db, d)
     db.delete(d)
     db.commit()
-    documents.delete_file(d)
     return {"ok": True}
 
 

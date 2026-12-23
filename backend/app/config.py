@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     environment: str = "development"
     demo_mode: bool = False
     cors_origins: str = "http://localhost:3000"
+    # Shared with the website (frontend PROXY_SECRET) so the backend can trust the visitor IP it passes on.
+    proxy_secret: str = ""
+    # On Render (behind Cloudflare) the visitor's address arrives in True-Client-IP. Off for local development.
+    trust_true_client_ip: bool = False
     demo_staff_password: str = "KobaraDemo#2026"
 
     staff_session_hours: int = 8

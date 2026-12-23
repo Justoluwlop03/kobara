@@ -10,6 +10,7 @@ from decimal import Decimal
 from sqlalchemy import (
     JSON,
     Boolean,
+    LargeBinary,
     Date,
     DateTime,
     ForeignKey,
@@ -458,3 +459,16 @@ class AuditLog(TimestampMixin, Base):
     entity_id: Mapped[str | None] = mapped_column(String(64))
     details: Mapped[dict | None] = mapped_column(JSON)
     ip_address: Mapped[str | None] = mapped_column(String(64))
+
+
+class StoredFile(Base):
+    """Uploaded files (policy PDFs, the logo) kept in the database, so they survive redeploys on hosts whose disk
+    is wiped (Render). Never served directly: the routes that read them check permissions and file type."""
+
+    __tablename__ = "stored_files"
+
+    key: Mapped[str] = mapped_column(String(160), primary_key=True)  # e.g. documents/<hex>.pdf, branding/logo-<hex>.png
+    content_type: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)

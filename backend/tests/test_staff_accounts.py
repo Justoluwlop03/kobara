@@ -214,3 +214,29 @@ def test_password_rules(pw, ok):
     from app.security import password_problem
 
     assert (password_problem(pw, "agent@kobara.demo", "Tunde Bakare") is None) is ok
+
+
+# ---- Visitor IP behind proxies ---------------------------------------------------------------
+
+
+def test_client_ip_ignores_forged_headers(monkeypatch):
+    from starlette.requests import Request
+
+    from app import ratelimit
+    from app.config import get_settings
+
+    def req(headers):
+        return Request({"type": "http", "client": ("10.0.0.9", 1234),
+                        "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()]})
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "proxy_secret", "s3cret")
+    monkeypatch.setattr(settings, "trust_true_client_ip", False)
+    assert ratelimit.client_ip(req({"X-Forwarded-For": "1.2.3.4"})) == "10.0.0.9"
+    assert ratelimit.client_ip(req({"X-Kobara-Client-IP": "1.2.3.4"})) == "10.0.0.9"
+    assert ratelimit.client_ip(req({"X-Kobara-Client-IP": "1.2.3.4", "X-Kobara-Proxy-Secret": "nope"})) == "10.0.0.9"
+    assert ratelimit.client_ip(req({"X-Kobara-Client-IP": "1.2.3.4", "X-Kobara-Proxy-Secret": "s3cret"})) == "1.2.3.4"
+    assert ratelimit.client_ip(req({"X-Kobara-Client-IP": "<script>", "X-Kobara-Proxy-Secret": "s3cret"})) == "10.0.0.9"
+    assert ratelimit.client_ip(req({"True-Client-IP": "5.6.7.8"})) == "10.0.0.9"
+    monkeypatch.setattr(settings, "trust_true_client_ip", True)
+    assert ratelimit.client_ip(req({"True-Client-IP": "5.6.7.8"})) == "5.6.7.8"

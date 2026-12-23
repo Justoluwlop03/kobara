@@ -9,6 +9,10 @@ backend/    FastAPI + SQLAlchemy + Alembic (deploy on Render)
 frontend/   Next.js 16 + TypeScript + Tailwind v4 (deploy on Vercel)
 ```
 
+## Deploy
+
+On Render: see [DEPLOY.md](DEPLOY.md) (`render.yaml` Blueprint, Supabase database).
+
 ## Run locally
 
 **Backend** (Python 3.12+)

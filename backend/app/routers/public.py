@@ -1,7 +1,7 @@
 """Public, unauthenticated endpoints for the customer website."""
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -60,7 +60,7 @@ def logo(db: Session = Depends(get_db)):
     found = branding.current_logo(db)
     if not found:
         raise HTTPException(404, "No logo")
-    path, media_type = found
-    return FileResponse(path, media_type=media_type,
+    data, media_type = found
+    return Response(data, media_type=media_type,
                         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=300",
                                  "Content-Security-Policy": "default-src 'none'"})

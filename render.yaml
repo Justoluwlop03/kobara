@@ -1,0 +1,66 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repository.
+# Two web services in Frankfurt (closest Render region to the Supabase database in eu-west-1, Ireland):
+#   kobara-api  FastAPI backend (Python)
+#   kobara-web  Next.js website + staff dashboard; it proxies /api/* to kobara-api
+# Values marked sync: false are asked for when you create the Blueprint. See DEPLOY.md.
+
+envVarGroups:
+  - name: kobara-shared
+    envVars:
+      # Lets the backend trust the visitor IP the website passes on (rate limits, audit log).
+      - key: PROXY_SECRET
+        generateValue: true
+
+services:
+  - type: web
+    name: kobara-api
+    runtime: python
+    region: frankfurt
+    plan: free # upgrade to starter for a live service: free instances sleep after 15 idle minutes
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Brings the database up to date, then starts. One process: the rate limiter lives in memory.
+    # --no-proxy-headers: the visitor IP comes only from headers we can trust (see app/ratelimit.py).
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-proxy-headers
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - fromGroup: kobara-shared
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: ENVIRONMENT
+        value: production
+      - key: DEMO_MODE
+        value: "false"
+      - key: TRUST_TRUE_CLIENT_IP
+        value: "true"
+      - key: DATABASE_URL # Supabase session pooler string, as in backend/.env
+        sync: false
+      - key: SECRET_KEY # copy the SAME value as backend/.env: saved AI keys and two-step logins depend on it
+        sync: false
+      - key: AI_PROVIDER
+        value: groq
+      - key: AI_MODEL
+        value: openai/gpt-oss-120b
+      - key: AI_API_KEY # optional if keys were added in Settings -> AI keys
+        sync: false
+      - key: CORS_ORIGINS # your website address, e.g. https://kobara-web.onrender.com
+        sync: false
+
+  - type: web
+    name: kobara-web
+    runtime: node
+    region: frankfurt
+    plan: free
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - fromGroup: kobara-shared
+      - key: NODE_VERSION
+        value: "24"
+      # Public address of kobara-api, e.g. https://kobara-api.onrender.com (read when the site is built).
+      - key: BACKEND_URL
+        sync: false

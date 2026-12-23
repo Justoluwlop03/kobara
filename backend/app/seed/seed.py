@@ -210,7 +210,7 @@ def _now() -> datetime:
 # Kept when business data is cleared: staff stay signed in, and the insurer keeps its
 # website and branding (incl. product cards), AI keys and everything it trained the bot with. The audit trail is never cleared.
 PRESERVED_TABLES = {"staff_users", "app_settings", "audit_log", "ai_keys", "knowledge_entries",
-                    "knowledge_documents", "knowledge_chunks", "products"}
+                    "knowledge_documents", "knowledge_chunks", "products", "stored_files"}
 
 
 def clear_all(db: Session, keep: set[str] = PRESERVED_TABLES) -> None:
