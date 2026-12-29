@@ -25,7 +25,7 @@ type Props = {
 };
 
 type SignupInput = { name: string; email: string; phone: string; consent_given: boolean };
-type StartResult = ChatState | { needs_signup: true };
+type StartResult = (ChatState & { needs_signup?: false }) | { needs_signup: true };
 
 /** Customer chat. Full-screen on phones, a floating panel on larger screens. */
 export function ChatWidget({ open, setOpen, draft, setDraft }: Props) {
@@ -58,7 +58,7 @@ export function ChatWidget({ open, setOpen, draft, setDraft }: Props) {
     setNotice(null);
     try {
       const s = await api<StartResult>("/chat/conversations", { json: details ?? {} });
-      if ("needs_signup" in s && s.needs_signup) {
+      if (s.needs_signup) {
         setSignupRequired(true);
         setStarted(false);
         return;
