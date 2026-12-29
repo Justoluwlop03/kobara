@@ -16,6 +16,9 @@ from app.routers import (
     staff_ai,
     staff_chats,
     staff_quotes,
+    staff_claims,
+    staff_renewals,
+    staff_payment,
     staff_training,
     staff_users,
     staff_website,
@@ -83,4 +86,7 @@ app.include_router(staff_training.router)
 app.include_router(staff_website.router)
 app.include_router(staff_quotes.router)
 app.include_router(staff_quotes.rates_router)
+app.include_router(staff_claims.router)
+app.include_router(staff_renewals.router)
+app.include_router(staff_payment.router)
 app.include_router(chat.router)

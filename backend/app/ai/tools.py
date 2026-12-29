@@ -9,6 +9,7 @@ Rules enforced HERE, not in the prompt:
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import json
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 from app import audit, quotes
 from app.ai.documents import search
 from app.models import VISITOR_TYPES, Consent, Conversation, Message, Product, QuoteRequest, utcnow
+from app.models import AppSetting
 
 # Shown (in the assistant's words) before any contact details are saved, and stored with the consent.
 CONTACT_CONSENT_WORDING = (
@@ -72,6 +74,19 @@ def search_documents(ctx: ToolContext, args: dict) -> dict:
         return {"passages": [], "note": "Nothing in our documents matches. Try other words once, or use the "
                                         "\"I can't confirm that\" sentence."}
     return {"passages": excerpts_payload(found), "note": EXCERPT_NOTE}
+
+
+def get_payment_details(ctx: ToolContext, args: dict) -> dict:
+    row = ctx.db.get(AppSetting, "payment_bank_approved")
+    if not row or not row.value:
+        return {"approved": False, "message": "No bank account details are currently approved for sharing. Offer to connect the customer to staff."}
+    try:
+        details = json.loads(row.value)
+    except (TypeError, ValueError):
+        return {"approved": False, "message": "No bank account details are currently approved for sharing. Offer to connect the customer to staff."}
+    if not isinstance(details, dict) or not all(details.get(k) for k in ("bank_name", "account_name", "account_number")):
+        return {"approved": False, "message": "No bank account details are currently approved for sharing. Offer to connect the customer to staff."}
+    return {"approved": True, **details}
 
 
 # ---- handover_to_human ----------------------------------------------------------
@@ -260,6 +275,12 @@ TOOLS: dict[str, Tool] = {
                 "required": ["query"],
             },
             handler=search_documents,
+        ),
+        Tool(
+            name="get_payment_details",
+            description=("Return bank account details only when an admin has explicitly approved them. Call this when a customer asks how to pay an insurance premium. Never invent or use other account details."),
+            parameters={"type": "object", "properties": {}, "required": []},
+            handler=get_payment_details,
         ),
         Tool(
             name="handover_to_human",

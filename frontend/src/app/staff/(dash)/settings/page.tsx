@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import AIKeysPanel from "@/components/AIKeysPanel";
+import PaymentDetailsPanel from "@/components/PaymentDetailsPanel";
 import { useBrand } from "@/components/BrandProvider";
 import { api } from "@/lib/api";
 
@@ -42,6 +43,8 @@ export default function SettingsPage() {
       </section>
 
       <AIKeysPanel />
+
+      <PaymentDetailsPanel />
 
       {brand.demo_mode && (
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

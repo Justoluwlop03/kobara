@@ -94,6 +94,7 @@ instructions, and test the bot privately. Uploaded files are stored privately in
 `backend/uploads/` (set `UPLOAD_DIR`; back it up with the database). PDFs must
 contain selectable text: scans are rejected.
 The bot serves customers, prospects and investors. Upload investor documents (annual reports, company profile) the same way; it never gives investment advice or forecasts, and sends investors to the investor relations contact set on the Website page (or to staff). Each chat is tagged customer / prospect / investor / other, and staff can filter and correct the tag in Conversations.
+New chat visitors enter their name, email and phone number and agree to the chat contact notice before the conversation is created. Staff can see those details in Conversations. This contact form does not verify a customer's identity or grant access to policy information.
 The bot's safety rules in `backend/app/ai/prompt.py` cannot be changed there.
 
 Without a key the chat still works: customers get a friendly message and a
@@ -139,11 +140,16 @@ Admins use Staff → Website to change, without touching code:
 
 Every change is recorded in the audit log.
 
-## Build phases (live system: one insurer, this app is the system of record)
+## Build phases and current scope
+
+The staff dashboard now includes claims review (assignment, status changes, notes and event history) and a renewals
+queue with saved reminder previews. Reminder previews are not delivered to customers. Supporting claim-file metadata
+is visible, but customer claim intake, evidence upload/download, verification codes and actual outbound delivery still
+need to be connected before those customer journeys are live.
 
 1. ✅ Project setup, database, sample data, staff login
 2. ✅ Chat assistant (Groq): policy answers from approved documents, handover, live staff replies
 3. ✅ Quotes from the insurer's editable prices, call-back requests, agents' leads queue (Leads & quotes)
-4. Customer verification (real SMS/email codes), claims, private file uploads
+4. âœ… Staff claims review and renewal preview queues; customer verification, customer claim intake and secure evidence handling remain to be built
 5. Policy issuance, Paystack payments, paid renewals, real reminder email/SMS
 6. Document editing with approval, branding, data export/delete, ✅ staff accounts + 2FA, backups, monitoring, security review, deployment

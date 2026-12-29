@@ -24,6 +24,9 @@ type Props = {
   setDraft: (text: string) => void;
 };
 
+type SignupInput = { name: string; email: string; phone: string; consent_given: boolean };
+type StartResult = ChatState | { needs_signup: true };
+
 /** Customer chat. Full-screen on phones, a floating panel on larger screens. */
 export function ChatWidget({ open, setOpen, draft, setDraft }: Props) {
   const { brand } = useBrand();
@@ -31,6 +34,9 @@ export function ChatWidget({ open, setOpen, draft, setDraft }: Props) {
   const [mode, setMode] = useState<"ai" | "staff">("ai");
   const [staffName, setStaffName] = useState<string | null>(null);
   const [started, setStarted] = useState(false);
+  const [signupRequired, setSignupRequired] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [signup, setSignup] = useState<SignupInput>({ name: "", email: "", phone: "", consent_given: false });
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -47,25 +53,36 @@ export function ChatWidget({ open, setOpen, draft, setDraft }: Props) {
     setMessages((prev) => mergeMessages(prev, s.messages, dropPending));
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (details?: SignupInput) => {
+    setStarting(true);
+    setNotice(null);
     try {
-      const s = await api<ChatState>("/chat/conversations", { json: {} });
+      const s = await api<StartResult>("/chat/conversations", { json: details ?? {} });
+      if ("needs_signup" in s && s.needs_signup) {
+        setSignupRequired(true);
+        setStarted(false);
+        return;
+      }
       setMessages([]);
       apply(s);
       setStarted(true);
-      setNotice(null);
-    } catch {
-      setNotice(`We couldn't start the chat. Please try again${brand.phone_number ? ` or call ${brand.phone_number}` : ""}.`);
+      setSignupRequired(false);
+    } catch (err) {
+      setNotice(err instanceof ApiError
+        ? err.message
+        : `We couldn't start the chat. Please try again${brand.phone_number ? ` or call ${brand.phone_number}` : ""}.`);
+    } finally {
+      setStarting(false);
     }
   }, [apply, brand.phone_number]);
 
   // Start (or resume) the conversation the first time the widget opens.
   useEffect(() => {
-    if (open && !started) {
+    if (open && !started && !signupRequired) {
       const t = setTimeout(() => void start(), 0);
       return () => clearTimeout(t);
     }
-  }, [open, started, start]);
+  }, [open, started, signupRequired, start]);
 
   // Poll for staff replies while open.
   useEffect(() => {
@@ -153,7 +170,7 @@ export function ChatWidget({ open, setOpen, draft, setDraft }: Props) {
         <div
           role="dialog"
           aria-label={`Chat with ${brand.assistant_name}`}
-          className="fixed inset-0 z-50 flex animate-pop flex-col overflow-hidden bg-white sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[680px] sm:max-h-[calc(100vh-2.5rem)] sm:w-[420px] sm:rounded-[1.75rem] sm:shadow-[0_30px_80px_-15px_rgb(0_0_0/0.4)] sm:ring-1 sm:ring-slate-200"
+          className="fixed inset-0 z-50 flex min-h-0 min-w-0 animate-pop flex-col overflow-hidden bg-white sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[680px] sm:max-h-[calc(100dvh-2.5rem)] sm:w-[min(420px,calc(100vw-2rem))] sm:rounded-[1.75rem] sm:shadow-[0_30px_80px_-15px_rgb(0_0_0/0.4)] sm:ring-1 sm:ring-slate-200"
         >
           <header className="hero-bg relative flex items-center gap-3 px-4 py-4 text-white">
             <span
@@ -184,7 +201,38 @@ export function ChatWidget({ open, setOpen, draft, setDraft }: Props) {
             </button>
           )}
 
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-slate-50 to-white p-4" aria-live="polite">
+          {!started && (
+            <form
+              className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-gradient-to-b from-slate-50 to-white p-4 sm:p-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void start({ ...signup, name: signup.name.trim(), email: signup.email.trim(), phone: signup.phone.trim() });
+              }}
+            >
+              <div className="mb-5">
+                <h2 className="text-xl font-bold text-brand">Before we start</h2>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">Share your contact details so our team can follow up if you need help after this chat.</p>
+              </div>
+              <label className="mb-3 block text-sm font-semibold text-slate-700">Full name
+                <input required autoComplete="name" maxLength={160} value={signup.name} onChange={(e) => setSignup({ ...signup, name: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal" />
+              </label>
+              <label className="mb-3 block text-sm font-semibold text-slate-700">Email address
+                <input required type="email" autoComplete="email" maxLength={255} value={signup.email} onChange={(e) => setSignup({ ...signup, email: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal" />
+              </label>
+              <label className="mb-4 block text-sm font-semibold text-slate-700">Phone number
+                <input required type="tel" autoComplete="tel" maxLength={32} value={signup.phone} onChange={(e) => setSignup({ ...signup, phone: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal" />
+              </label>
+              <label className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600">
+                <input required type="checkbox" checked={signup.consent_given} onChange={(e) => setSignup({ ...signup, consent_given: e.target.checked })} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+                <span>I agree that {brand.company_name} may use these details to respond to this chat.</span>
+              </label>
+              {notice && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{notice}</p>}
+              <button disabled={starting} className="mt-5 w-full rounded-xl bg-accent px-4 py-3 font-semibold text-white transition hover:brightness-110 disabled:opacity-60">{starting ? "Starting chat…" : "Continue to chat"}</button>
+              <p className="mt-3 text-center text-[11px] text-slate-400">Your details are visible to our support team. Never share card numbers, PINs, BVN or NIN in chat.</p>
+            </form>
+          )}
+
+          <div ref={listRef} className={`${started ? "" : "hidden"} min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-gradient-to-b from-slate-50 to-white p-3 sm:p-4`} aria-live="polite">
             <p className="mx-auto flex max-w-xs items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-center text-xs text-slate-500 ring-1 ring-slate-200">
               <LockIcon className="h-3.5 w-3.5 shrink-0" /> Never share card numbers, PINs, BVN or NIN here.
             </p>
@@ -215,20 +263,21 @@ export function ChatWidget({ open, setOpen, draft, setDraft }: Props) {
           </div>
 
           {notice && (
-            <p role="alert" className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+            <p role="alert" className={`${started ? "" : "hidden"} border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900`}>
               {notice}
             </p>
           )}
 
           <form
-            className="border-t border-slate-100 bg-white p-3"
+            className={`${started ? "" : "hidden"} min-w-0 shrink-0 border-t border-slate-100 bg-white p-3`}
             onSubmit={(e) => {
               e.preventDefault();
               void send();
             }}
           >
-            <div className="flex items-end gap-2 rounded-2xl bg-slate-100 p-1.5 ring-accent/40 transition focus-within:bg-white focus-within:ring-2">
+            <div className="flex min-w-0 items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1.5 transition focus-within:border-brand/40 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/25">
               <textarea
+                className="chat-message-input max-h-32 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-sm leading-relaxed text-slate-800 outline-none placeholder:text-slate-400 disabled:opacity-60"
                 ref={inputRef}
                 rows={1}
                 value={draft}
@@ -242,7 +291,6 @@ export function ChatWidget({ open, setOpen, draft, setDraft }: Props) {
                   }
                 }}
                 placeholder={withStaff ? "Message our team…" : `Message ${brand.assistant_name}…`}
-                className="max-h-32 flex-1 resize-none bg-transparent px-3 py-2.5 outline-none placeholder:text-slate-400 disabled:opacity-60"
                 aria-label="Message"
               />
               <button
@@ -276,7 +324,7 @@ function Bubble({ m, assistant }: { m: ChatMessage; assistant: string }) {
   const mine = m.sender === "customer";
   const staff = m.sender === "staff";
   return (
-    <div className={`flex animate-pop items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
+    <div className={`flex min-w-0 max-w-full animate-pop items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
       {!mine && (
         <span
           className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
@@ -287,10 +335,10 @@ function Bubble({ m, assistant }: { m: ChatMessage; assistant: string }) {
           {(staff ? m.staff_name ?? "S" : assistant).charAt(0)}
         </span>
       )}
-      <div className={`flex max-w-[82%] flex-col ${mine ? "items-end" : "items-start"}`}>
+      <div className={`flex min-w-0 max-w-[82%] flex-col ${mine ? "items-end" : "items-start"}`}>
         {staff && m.staff_name && <span className="mb-0.5 ml-1 text-xs font-semibold text-accent">{m.staff_name} · team</span>}
         <div
-          className={`whitespace-pre-wrap break-words px-4 py-2.5 leading-relaxed ${
+          className={`max-w-full whitespace-pre-wrap break-words px-4 py-2.5 leading-relaxed [overflow-wrap:anywhere] ${
             mine
               ? "rounded-2xl rounded-br-md bg-brand text-white"
               : staff

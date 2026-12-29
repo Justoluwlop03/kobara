@@ -218,6 +218,10 @@ class Conversation(TimestampMixin, Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     public_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    # Contact details collected before a visitor starts chat. These do not imply identity verification.
+    contact_name: Mapped[str | None] = mapped_column(String(160))
+    contact_email: Mapped[str | None] = mapped_column(String(255))
+    contact_phone: Mapped[str | None] = mapped_column(String(32))
     # Set by the server after successful one-time-code verification only.
     verified_customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
     verified_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
@@ -320,6 +324,7 @@ class Claim(TimestampMixin, Base):
 
     policy: Mapped[Policy] = relationship()
     customer: Mapped[Customer] = relationship()
+    assigned_officer: Mapped[StaffUser | None] = relationship(foreign_keys=[assigned_officer_id])
     files: Mapped[list["ClaimFile"]] = relationship(back_populates="claim", cascade="all, delete-orphan")
     events: Mapped[list["ClaimEvent"]] = relationship(
         back_populates="claim", order_by="ClaimEvent.id", cascade="all, delete-orphan"

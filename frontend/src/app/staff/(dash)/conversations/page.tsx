@@ -17,6 +17,9 @@ type Summary = {
   handover_reason: string | null;
   handover_summary: string | null;
   visitor_type: VisitorType | null;
+  contact_name: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
   verified: boolean;
   customer_messages: number;
   last_message: string;
@@ -199,7 +202,7 @@ export default function ConversationsPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-brand">Chat #{c.id}</span>
+                    <span className="font-semibold text-brand">{c.contact_name || `Chat #${c.id}`}</span>
                     <span className="text-xs text-slate-500">{timeAgo(c.updated_at)}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1.5">
@@ -208,6 +211,7 @@ export default function ConversationsPage() {
                     {c.verified && <Badge className="bg-sky-100 text-sky-800">Verified</Badge>}
                     {c.status === "closed" && <Badge className="bg-slate-200 text-slate-700">Closed</Badge>}
                   </div>
+                  {(c.contact_email || c.contact_phone) && <p className="mt-1 text-xs text-slate-500">{[c.contact_email, c.contact_phone].filter(Boolean).join(" · ")}</p>}
                   <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">{c.last_message || "No messages yet"}</p>
                 </button>
               </li>
@@ -229,7 +233,7 @@ export default function ConversationsPage() {
                 <button onClick={() => setSelected(null)} className="mr-1 rounded-lg px-2 py-1 text-brand lg:hidden">
                   ← Back
                 </button>
-                <h2 className="text-lg font-semibold text-brand">Chat #{detail.id}</h2>
+                <div className="min-w-0"><h2 className="text-lg font-semibold text-brand">{detail.contact_name || `Chat #${detail.id}`}</h2><p className="text-xs text-slate-500">{detail.contact_email || "No email"} · {detail.contact_phone || "No phone"}</p></div>
                 <ModeBadge c={detail} />
                 <select
                   value={detail.visitor_type ?? ""}

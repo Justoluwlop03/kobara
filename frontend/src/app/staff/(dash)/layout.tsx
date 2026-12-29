@@ -27,6 +27,7 @@ type Area = Parameters<typeof can>[1];
 const NAV: { href: string; label: string; icon: (p: { className?: string }) => React.ReactNode; area?: Area }[] = [
   { href: "/staff", label: "Overview", icon: HomeIcon },
   { href: "/staff/conversations", label: "Conversations", icon: ChatIcon, area: "chats" },
+  { href: "/staff/chat-users", label: "Chat sign-ups", icon: UsersIcon, area: "admin" },
   { href: "/staff/quotes", label: "Leads & quotes", icon: TagIcon, area: "quotes" },
   { href: "/staff/claims", label: "Claims", icon: ShieldIcon, area: "claims" },
   { href: "/staff/renewals", label: "Renewals", icon: RefreshIcon, area: "renewals" },

@@ -61,6 +61,11 @@ body {
   outline-offset: 2px;
 }
 
+/* The message composer draws its keyboard focus on the containing control. */
+.chat-message-input:focus-visible {
+  outline: none;
+}
+
 /* ---- Decorative backgrounds ------------------------------------------------ */
 
 .hero-bg {
@@ -89,6 +94,33 @@ body {
   background: rgb(255 255 255 / 0.08);
   border: 1px solid rgb(255 255 255 / 0.16);
   backdrop-filter: blur(14px);
+}
+
+.hero-preview-stage {
+  perspective: 1400px;
+  transform-style: preserve-3d;
+}
+
+.hero-preview-card {
+  transform: rotateY(-5deg) rotateX(2deg) translateZ(0);
+  transform-origin: center;
+  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 500ms ease;
+}
+.hero-preview-stage:hover .hero-preview-card {
+  transform: rotateY(-1deg) rotateX(0deg) translateY(-4px) translateZ(18px);
+  box-shadow: 0 50px 100px -30px rgb(0 0 0 / 0.7);
+}
+
+@media (max-width: 639px) {
+  .hero-preview-card {
+    transform: rotateY(-2deg) rotateX(1deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-preview-card {
+    transform: none;
+  }
 }
 
 /* ---- Scroll reveal (see components/Reveal.tsx) ------------------------------ */

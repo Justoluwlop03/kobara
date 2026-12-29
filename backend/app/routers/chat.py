@@ -16,9 +16,10 @@ from sqlalchemy.orm import Session
 
 from app.ai.agent import run_ai_turn, store_customer_message
 from app.ai.tools import request_handover
+from app import quotes
 from app.config import get_settings
 from app.db import get_db
-from app.models import Conversation, Message, StaffUser
+from app.models import Consent, Conversation, Message, StaffUser
 from app.ratelimit import client_ip, hit
 from app.routers.public import load_settings
 
@@ -90,18 +91,47 @@ def _state(db: Session, conv: Conversation, after_id: int = 0) -> dict:
     }
 
 
+class StartIn(BaseModel):
+    name: str | None = Field(default=None, max_length=160)
+    email: str | None = Field(default=None, max_length=255)
+    phone: str | None = Field(default=None, max_length=32)
+    consent_given: bool = False
+
+
 @router.post("/conversations")
-def start_or_resume(request: Request, response: Response, db: Session = Depends(get_db)):
-    """Resume the chat in this browser, or start a new one with the welcome message."""
+def start_or_resume(body: StartIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Resume this browser's chat, or require signup details before creating a new conversation."""
     _require_json(request)
     conv = _conversation(request, db)
-    if conv is None:
-        hit("chat-start", client_ip(request), limit=20, window_seconds=3600)
-        conv = Conversation(public_id=secrets.token_urlsafe(24))
-        db.add(conv)
-        db.flush()
-        welcome = load_settings(db).get("welcome_message") or "Hello! How can I help today?"
-        db.add(Message(conversation_id=conv.id, sender="ai", content=welcome))
+    new_conversation = conv is None
+    if conv is None or not conv.contact_name:
+        if not body.name or not body.email or not body.phone:
+            return {"needs_signup": True}
+        if not body.consent_given:
+            raise HTTPException(422, "Please agree to the chat contact notice before continuing.")
+        try:
+            name = quotes.clean_name(body.name)
+            email = quotes.clean_email(body.email)
+            phone = quotes.clean_phone(body.phone)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if not email:
+            raise HTTPException(422, "email: give your email address")
+        if conv is None:
+            hit("chat-start", client_ip(request), limit=20, window_seconds=3600)
+            conv = Conversation(public_id=secrets.token_urlsafe(24))
+            db.add(conv)
+            db.flush()
+        conv.contact_name = name
+        conv.contact_email = email
+        conv.contact_phone = phone
+        settings = load_settings(db)
+        company = settings.get("company_name") or "the insurer"
+        wording = f"I agree that {company} may use my name, email address and phone number to respond to this chat."
+        db.add(Consent(conversation_id=conv.id, consent_type="data_processing", granted=True, wording=wording))
+        if new_conversation:
+            welcome = settings.get("welcome_message") or "Hello! How can I help today?"
+            db.add(Message(conversation_id=conv.id, sender="ai", content=welcome))
         db.commit()
     _set_cookie(response, conv)
     return _state(db, conv)

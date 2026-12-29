@@ -35,7 +35,8 @@ export function HeroChatPreview() {
   const visible = STEPS.slice(0, shown).filter((s, i) => s.who !== "typing" || i === shown - 1);
 
   return (
-    <div className="relative mx-auto w-full max-w-md" aria-hidden>
+    <div className="hero-preview-stage relative mx-auto w-full max-w-md" aria-hidden>
+      <div className="pointer-events-none absolute inset-x-8 top-8 h-4/5 rounded-[2rem] bg-accent/25 blur-3xl" />
       {/* floating accents */}
       <div className="absolute -left-8 -top-5 z-20 hidden animate-float items-center gap-2 rounded-xl bg-brand-deep px-3.5 py-2.5 text-sm font-semibold text-white shadow-2xl shadow-black/40 ring-1 ring-white/15 sm:flex">
         <DocIcon className="h-4 w-4 text-accent-bright" /> Answers cite our documents
@@ -47,7 +48,7 @@ export function HeroChatPreview() {
         <UsersIcon className="h-4 w-4" /> A real person can join any time
       </div>
 
-      <div className="relative overflow-hidden rounded-[1.75rem] bg-white shadow-[0_30px_80px_-20px_rgb(0_0_0/0.55)] ring-1 ring-white/20">
+      <div className="hero-preview-card relative overflow-hidden rounded-[1.75rem] bg-white shadow-[0_45px_90px_-28px_rgb(0_0_0/0.72)] ring-1 ring-white/30">
         <div className="flex items-center gap-3 bg-brand px-5 py-4 text-white">
           <span className="relative grid h-10 w-10 place-items-center rounded-full bg-accent font-bold">
             {brand.assistant_name.charAt(0)}

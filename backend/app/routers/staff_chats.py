@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app import audit
@@ -10,9 +10,27 @@ from app.db import get_db
 from app.models import Conversation, Message, StaffUser, utcnow
 from app.ratelimit import client_ip
 from app.routers.public import load_settings
-from app.security import CAN_CHATS
+from app.security import ADMIN_ONLY, CAN_CHATS
 
 router = APIRouter(prefix="/staff/conversations", tags=["staff-chats"])
+
+
+@router.get("/signups")
+def list_chat_signups(
+    q: str | None = Query(None, max_length=100),
+    admin: StaffUser = Depends(ADMIN_ONLY),
+    db: Session = Depends(get_db),
+):
+    stmt = select(Conversation).where(Conversation.contact_name.is_not(None))
+    if q:
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(Conversation.contact_name.ilike(like),
+                              Conversation.contact_email.ilike(like),
+                              Conversation.contact_phone.ilike(like)))
+    rows = db.scalars(stmt.order_by(Conversation.created_at.desc())).all()
+    return [{"id": c.id, "full_name": c.contact_name, "email": c.contact_email,
+             "phone": c.contact_phone, "created_at": c.created_at.isoformat(),
+             "chat_status": c.status} for c in rows]
 
 
 def _get(db: Session, conv_id: int) -> Conversation:
@@ -41,6 +59,9 @@ def _summary(db: Session, c: Conversation) -> dict:
         "handover_reason": c.handover_reason,
         "handover_summary": c.handover_summary,
         "visitor_type": c.visitor_type,
+        "contact_name": c.contact_name,
+        "contact_email": c.contact_email,
+        "contact_phone": c.contact_phone,
         "verified": c.verified_customer_id is not None,
         "customer_messages": count,
         "last_message": (last.content[:140] if last else ""),
@@ -68,8 +89,9 @@ def list_conversations(
     elif filter == "active":
         stmt = stmt.where(Conversation.status == "open")
     rows = db.scalars(stmt).all()
-    # Hide chats where the customer never typed anything (just opened the widget).
-    return [s for s in (_summary(db, c) for c in rows) if s["customer_messages"] > 0 or s["mode"] == "staff"]
+    # Signup records appear in the staff queue even before the visitor sends a first message.
+    return [s for s in (_summary(db, c) for c in rows)
+            if s["contact_name"] or s["customer_messages"] > 0 or s["mode"] == "staff"]
 
 
 class VisitorIn(BaseModel):
