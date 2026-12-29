@@ -96,6 +96,10 @@ def tidy_reply(text: str) -> str:
     stray no-break spaces; if what is left around the fixed can't-confirm sentence is only debris,
     reply with the sentence alone."""
     t = (text or "").replace("\xa0", " ")
+    # Keep assistant replies free of dash punctuation and dash bullets. Hyphens
+    # inside words, policy numbers and account details are preserved.
+    t = t.replace("—", ", ").replace("–", ", ")
+    t = re.sub(r"(?m)^\s*-\s+", "", t)
     t = re.sub(r"[ \t]+", " ", t)
     t = _ELLIPSIS_RUN.sub(" ", t)
     t = re.sub(r" {2,}", " ", t)

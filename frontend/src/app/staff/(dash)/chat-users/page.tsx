@@ -33,7 +33,7 @@ export default function ChatUsersPage() {
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-4">Full name</th><th className="py-2 pr-4">Email</th><th className="py-2 pr-4">Phone number</th><th className="py-2 pr-4">Signed up</th><th className="py-2">Chat</th></tr></thead>
-          <tbody className="divide-y divide-slate-100">{users?.map((u) => <tr key={u.id}><td className="py-3 pr-4 font-semibold text-slate-800">{u.full_name}</td><td className="py-3 pr-4">{u.email || "—"}</td><td className="py-3 pr-4">{u.phone || "—"}</td><td className="whitespace-nowrap py-3 pr-4">{new Date(u.created_at).toLocaleString()}</td><td className="py-3 capitalize">{u.chat_status}</td></tr>)}</tbody>
+          <tbody className="divide-y divide-slate-100">{users?.map((u) => <tr key={u.id}><td className="py-3 pr-4 font-semibold text-slate-800">{u.full_name}</td><td className="py-3 pr-4">{u.email || ""}</td><td className="py-3 pr-4">{u.phone || ""}</td><td className="whitespace-nowrap py-3 pr-4">{new Date(u.created_at).toLocaleString()}</td><td className="py-3 capitalize">{u.chat_status}</td></tr>)}</tbody>
         </table>
         {users === null && !error && <p className="py-8 text-center text-sm text-slate-500">Loading sign-ups…</p>}
         {users?.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No chat sign-ups found.</p>}
